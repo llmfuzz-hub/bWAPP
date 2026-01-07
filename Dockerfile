@@ -1,10 +1,8 @@
-FROM php:5.6-apache
+FROM php:7.4-apache
 
-# Configure APT to use archived repositories for Debian Stretch
-RUN echo "deb http://archive.debian.org/debian stretch main" > /etc/apt/sources.list && \
-    echo "deb http://archive.debian.org/debian-security stretch/updates main" >> /etc/apt/sources.list && \
-    apt-get update && \
-    apt-get install -y --force-yes \
+# Install dependencies
+RUN apt-get update && \
+    apt-get install -y \
         zlib1g-dev \
         libpng-dev \
         libjpeg-dev \
@@ -16,28 +14,42 @@ RUN echo "deb http://archive.debian.org/debian stretch main" > /etc/apt/sources.
     rm -rf /var/lib/apt/lists/*
 
 # Configure and install PHP extensions
-# Note: libzip-dev is removed as it might be problematic on old Debian. bWAPP doesn't strictly require it.
-RUN docker-php-ext-configure gd --with-jpeg-dir=/usr/include/ --with-freetype-dir=/usr/include/ && \
-    docker-php-ext-install gd mysql mysqli pdo pdo_mysql && \
-    a2enmod rewrite
+# mysql extension is removed in PHP 7.0, so we only install mysqli and pdo_mysql
+# gd configuration syntax changed in PHP 7.4
+RUN docker-php-ext-configure gd --with-jpeg --with-freetype && \
+    docker-php-ext-install gd mysqli pdo pdo_mysql && \
+    a2enmod rewrite && \
+    echo '<Directory /var/www/html/>' > /etc/apache2/conf-available/override.conf && \
+    echo '    AllowOverride All' >> /etc/apache2/conf-available/override.conf && \
+    echo '</Directory>' >> /etc/apache2/conf-available/override.conf && \
+    a2enconf override
 
-# Install XDebug 2.5.5 (compatible with PHP 5.6)
-RUN pecl install xdebug-2.5.5 && \
+# Install XDebug (latest version compatible with PHP 7.4, which is Xdebug 3)
+RUN pecl install xdebug-3.1.6 && \
     docker-php-ext-enable xdebug
 
-# Configure XDebug 2
-# Note: XDebug 2 configuration is different from XDebug 3
-RUN echo "xdebug.remote_enable=1" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini && \
-    echo "xdebug.remote_autostart=1" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini && \
-    echo "xdebug.remote_host=host.docker.internal" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini && \
-    echo "xdebug.remote_port=9003" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini && \
-    echo "xdebug.remote_log=/tmp/xdebug.log" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
+# Configure XDebug 3
+RUN echo "xdebug.mode=trace,debug" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini && \
+    echo "xdebug.start_with_request=yes" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini && \
+    echo "xdebug.client_host=host.docker.internal" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini && \
+    echo "xdebug.client_port=9003" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini && \
+    echo "xdebug.log=/tmp/xdebug.log" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini && \
+    echo "xdebug.output_dir=/var/xdebug" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini && \
+    echo "xdebug.trace_output_name=trace.%t.%u" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini && \
+    echo "xdebug.use_compression=false" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
+
+# Create XDebug output directory and set permissions
+RUN mkdir -p /var/xdebug && \
+    chmod 777 /var/xdebug
 
 WORKDIR /var/www/html
 
 # Copy application files
 COPY bWAPP/ .
 COPY entrypoint.sh /entrypoint.sh
+
+# Copy mysql-shim to a system directory to avoid being overwritten by volume mounts
+COPY mysql-shim.php /usr/local/lib/php/mysql-shim.php
 
 # Create logs directory if it doesn't exist and set permissions
 RUN mkdir -p logs && \

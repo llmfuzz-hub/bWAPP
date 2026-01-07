@@ -6,7 +6,7 @@ apache2-foreground &
 
 # Wait for Apache to be ready
 echo "Waiting for Apache to start..."
-until curl -s http://localhost/install.php > /dev/null; do
+until curl -s http://localhost/bWAPP/install.php > /dev/null; do
   sleep 1
 done
 
@@ -22,7 +22,7 @@ echo "Triggering installation..."
 MAX_RETRIES=30
 count=0
 while [ $count -lt $MAX_RETRIES ]; do
-    if curl -s "http://localhost/install.php?install=yes" | grep -q -E "installed successfully|already exists"; then
+    if curl -s "http://localhost/bWAPP/install.php?install=yes" | grep -q -E "installed successfully|already exists"; then
         echo "Installation check passed."
         break
     fi

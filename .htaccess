@@ -1,0 +1,10 @@
+RewriteEngine On
+RewriteBase /
+
+# Redirect root to bWAPP/
+RewriteRule ^$ bWAPP/ [L]
+
+# If the file/directory does not exist, try looking in bWAPP/
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ bWAPP/$1 [L]

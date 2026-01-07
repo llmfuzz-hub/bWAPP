@@ -16,6 +16,7 @@ bWAPP is licensed under a Creative Commons Attribution-NonCommercial-NoDerivativ
 
 */
 
+include_once("/usr/local/lib/php/mysql-shim.php");
 include("admin/settings.php");
 
 // Connection settings
